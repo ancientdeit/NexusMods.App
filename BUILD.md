@@ -13,6 +13,7 @@ curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/nexus-dotnet-install.sh
 bash /tmp/nexus-dotnet-install.sh --version 9.0.321 --architecture arm64 --install-dir "$HOME/.dotnet"
 export DOTNET_ROOT="$HOME/.dotnet"
 export PATH="$DOTNET_ROOT:$PATH"
+export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
 dotnet --version
 dotnet --info
 ```
@@ -63,4 +64,4 @@ git tag -a v0.21.1-custom.1 -m 'Nexus Mods App Custom 0.21.1-custom.1'
 git push origin refs/tags/v0.21.1-custom.1
 ```
 
-The tag job publishes an unsigned GitHub prerelease after Windows validation with the built-in `GITHUB_TOKEN`. Releases include the ZIP, setup executable, `SHA256SUMS.txt`, `BUILD-INFO.txt`, and notes identifying the source commit. The installer uses a numeric Windows version while **About** displays the full custom version. Inspect the Actions summary and step logs for failures. An Actions build and its package checks verify compilation and packaging. Launching the desktop application on Windows is a separate check.
+The tag job publishes an unsigned GitHub prerelease after Windows validation with the built-in `GITHUB_TOKEN`. Releases include the ZIP, setup executable, `SHA256SUMS.txt`, `BUILD-INFO.txt`, and notes identifying the source commit. The installer uses a numeric Windows version while **About** displays the full custom version. Inspect the Actions summary and step logs for failures. The workflow starts the packaged application in headless mode on Windows after verifying the ZIP. Interactive desktop startup and a live Cyberpunk installation require separate validation.

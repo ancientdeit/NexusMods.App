@@ -154,6 +154,33 @@ jobs:
           "Version $env:VERSION", "Commit $env:COMMIT_SHA", 'Platform win-x64', 'Unsigned unofficial custom build' |
             Set-Content dist/BUILD-INFO.txt -Encoding ascii
 
+      - name: Start the packaged application in headless mode
+        shell: pwsh
+        run: |
+          $packageDirectory = Join-Path $env:RUNNER_TEMP 'portable-smoke'
+          Expand-Archive -LiteralPath 'dist/NexusModsApp-Custom-win-x64.zip' -DestinationPath $packageDirectory
+          $executable = Join-Path $packageDirectory 'NexusMods.App.exe'
+          $stdout = Join-Path $env:RUNNER_TEMP 'nexusmods-stdout.log'
+          $stderr = Join-Path $env:RUNNER_TEMP 'nexusmods-stderr.log'
+          $appLog = Join-Path $env:LOCALAPPDATA 'NexusMods.App/Logs/nexusmods.app.main.current.log'
+          $process = Start-Process -FilePath $executable -ArgumentList 'as-main' -WorkingDirectory $packageDirectory -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+          try {
+            if (!$process.WaitForExit(180000)) {
+              $process.Kill($true)
+              throw 'The packaged application did not exit within three minutes.'
+            }
+            if ($process.ExitCode -ne 0) {
+              throw "Headless startup exited with code $($process.ExitCode)."
+            }
+            if (!(Test-Path $appLog) -or !(Select-String -LiteralPath $appLog -SimpleMatch 'Operating System is' -Quiet)) {
+              throw 'The packaged application did not log successful runtime initialization.'
+            }
+          } finally {
+            $process.Dispose()
+            Get-Content -LiteralPath $stdout, $stderr
+            if (Test-Path $appLog) { Get-Content -LiteralPath $appLog -Tail 40 }
+          }
+
       - name: Upload Windows distribution
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
