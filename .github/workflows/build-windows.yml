@@ -1,0 +1,197 @@
+name: Windows x64 build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, develop]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build, test and package Windows x64
+    runs-on: windows-2022
+    timeout-minutes: 60
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+      commit: ${{ steps.version.outputs.commit }}
+
+    steps:
+      - name: Check out source and submodules
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          submodules: recursive
+          lfs: true
+          persist-credentials: false
+
+      - name: Install pinned .NET SDK and PupNet runtime
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
+          dotnet-version: 8.0.x
+
+      - name: Resolve fork build version
+        id: version
+        shell: pwsh
+        run: |
+          $version = '0.21.1-custom.1'
+          $tag = ''
+          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF_TYPE -eq 'tag') {
+            $tag = $env:GITHUB_REF_NAME
+            if ($tag -cnotmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-custom\.[1-9][0-9]*$') {
+              throw 'Release tags must look like v0.21.1-custom.1.'
+            }
+            $version = $tag.Substring(1)
+          }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+          $commit = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Could not resolve the checked-out commit.' }
+          "commit=$commit" >> $env:GITHUB_OUTPUT
+          dotnet --info
+          if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') {
+            throw 'Windows packaging requires a native x64 runner.'
+          }
+
+      - name: Restore public NuGet dependencies
+        run: dotnet restore NexusMods.App.sln
+
+      - name: Build Release
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: dotnet build NexusMods.App.sln -c Release --no-restore -p:Version=$env:VERSION
+
+      - name: Run automated tests
+        env:
+          VSTEST_TESTHOST_SHUTDOWN_TIMEOUT: '60000'
+        run: >
+          dotnet test NexusMods.App.sln -c Release --no-build
+          --filter "RequiresNetworking!=True&FlakeyTest!=True"
+          --logger GitHubActions --logger trx
+          --results-directory "${{ runner.temp }}/test-results"
+          --blame-hang-timeout 10m
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: windows-test-results
+          path: ${{ runner.temp }}/test-results
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Install native installer tool
+        shell: pwsh
+        run: |
+          $innoDirectory = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6'
+          if (!(Test-Path (Join-Path $innoDirectory 'ISCC.exe'))) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed.' }
+          }
+          if (!(Test-Path (Join-Path $innoDirectory 'ISCC.exe'))) {
+            throw 'Could not locate ISCC.exe.'
+          }
+          $innoDirectory >> $env:GITHUB_PATH
+
+      - name: Build upstream PupNet tool
+        shell: pwsh
+        run: |
+          $pupnetSource = Join-Path $env:RUNNER_TEMP 'PupNet'
+          $toolFeed = Join-Path $env:RUNNER_TEMP 'pupnet-feed'
+          $toolDirectory = Join-Path $env:RUNNER_TEMP 'pupnet-tool'
+          git clone --no-checkout https://github.com/kuiperzone/PupNet-Deploy.git $pupnetSource
+          if ($LASTEXITCODE -ne 0) { throw 'PupNet checkout failed.' }
+          git -C $pupnetSource checkout --detach dabed0cc2063c5a2d2c4f780bb6718f4b90cfd16
+          if ($LASTEXITCODE -ne 0) { throw 'Pinned PupNet revision is unavailable.' }
+          dotnet pack (Join-Path $pupnetSource 'PupNet/PupNet.csproj') -c Release -o $toolFeed -p:Version=0.0.0-nma
+          if ($LASTEXITCODE -ne 0) { throw 'PupNet build failed.' }
+          dotnet tool install KuiperZone.PupNet --tool-path $toolDirectory --source $toolFeed --version 0.0.0-nma
+          if ($LASTEXITCODE -ne 0) { throw 'PupNet installation failed.' }
+          $toolDirectory >> $env:GITHUB_PATH
+
+      - name: Publish self-contained Windows x64 ZIP and Inno Setup installer
+        shell: pwsh
+        working-directory: src/NexusMods.App
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # Inno Setup uses a numeric PE version. The app receives the full fork version.
+          $baseVersion, $revision = $env:VERSION -split '-custom\.'
+          $packageVersion = "$baseVersion.$revision"
+          pupnet app.custom-windows.pupnet.conf -y -r win-x64 -c Release -v $packageVersion -k zip -p "Version=$env:VERSION;DefineConstants=INSTALLATION_METHOD_ARCHIVE" -o NexusModsApp-Custom-win-x64.zip
+          if ($LASTEXITCODE -ne 0) { throw 'Self-contained portable packaging failed.' }
+          pupnet app.custom-windows.pupnet.conf -y -r win-x64 -c Release -v $packageVersion -k setup -p "Version=$env:VERSION;DefineConstants=INSTALLATION_METHOD_INNO_SETUP" -o NexusModsApp-Custom-win-x64-Setup.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup packaging failed.' }
+
+      - name: Check packages and generate SHA-256 checksums
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          COMMIT_SHA: ${{ steps.version.outputs.commit }}
+        run: |
+          $zip = 'NexusModsApp-Custom-win-x64.zip'
+          $installer = 'NexusModsApp-Custom-win-x64-Setup.exe'
+          $out = 'src/NexusMods.App/Deploy/OUT'
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item (Join-Path $out $zip), (Join-Path $out $installer) dist
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $PWD "dist/$zip"))
+          try {
+            foreach ($entry in @('NexusMods.App.exe', 'runtimes/win-x64/native/7z.dll', 'LICENSE.md')) {
+              if (!$archive.GetEntry($entry)) { throw "Portable ZIP is missing $entry." }
+            }
+          } finally {
+            $archive.Dispose()
+          }
+          $checksums = foreach ($file in @($zip, $installer)) {
+            $hash = (Get-FileHash "dist/$file" -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $file"
+          }
+          $checksums | Set-Content dist/SHA256SUMS.txt -Encoding ascii
+          "Version $env:VERSION", "Commit $env:COMMIT_SHA", 'Platform win-x64', 'Unsigned unofficial custom build' |
+            Set-Content dist/BUILD-INFO.txt -Encoding ascii
+
+      - name: Upload Windows distribution
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: NexusModsApp-Custom-win-x64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Publish tagged Windows release
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag' && needs.build.outputs.tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download the tested distribution
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: NexusModsApp-Custom-win-x64
+          path: dist
+
+      - name: Verify the downloaded binaries
+        working-directory: dist
+        run: sha256sum --check SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.build.outputs.tag }}
+          BUILD_VERSION: ${{ needs.build.outputs.version }}
+          BUILD_COMMIT: ${{ needs.build.outputs.commit }}
+        run: |
+          notes="$(printf 'Unofficial unsigned Windows x64 distribution.\n\n- Build version %s\n- Git commit %s\n' "$BUILD_VERSION" "$BUILD_COMMIT")"
+          gh release create "$RELEASE_TAG" --verify-tag --prerelease --generate-notes --notes "$notes" \
+            --title "Nexus Mods App Custom $BUILD_VERSION" \
+            dist/NexusModsApp-Custom-win-x64.zip dist/NexusModsApp-Custom-win-x64-Setup.exe \
+            dist/SHA256SUMS.txt dist/BUILD-INFO.txt
