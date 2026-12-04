@@ -59,6 +59,12 @@ public class Cyberpunk2077Synchronizer : ALoadoutSynchronizer
     {
         loadout = await base.Synchronize(loadout, job);
         if (!MissingRedModEmitter.HasRedMods(loadout, out _, out var numRedModDirs)) return loadout;
+        if (EffectiveBackupMode == BackupMode.Disabled)
+        {
+            Logger.LogWarning("Automatic REDmod deployment is paused because Disabled Backup cannot authorize external tool writes");
+            job?.SetStatus("Automatic REDmod deployment paused by Disabled Backup");
+            return loadout;
+        }
         if (!MissingRedModEmitter.HasRedModToolInstalled(loadout, out _))
         {
             Logger.LogWarning("RedMod tool isn't installed but the loadout contains `{Count}` red mods", numRedModDirs);

@@ -23,6 +23,8 @@ public partial class ALoadoutSynchronizer
     protected virtual Task<IReadOnlyDictionary<GamePath, GameFileRecord>> GetVerifiedLocalBaseline(GameInstallation installation, LocatorId[] locatorIds) =>
         Task.FromResult<IReadOnlyDictionary<GamePath, GameFileRecord>>(FrozenDictionary<GamePath, GameFileRecord>.Empty);
 
+    protected BackupMode EffectiveBackupMode => ResolveMode(GetBackupSettings());
+
     private BackupSettings GetBackupSettings() => _serviceProvider.GetRequiredService<ISettingsManager>().Get<BackupSettings>();
 
     private BackupMode ResolveMode(BackupSettings settings) => settings.Mode == BackupMode.Default

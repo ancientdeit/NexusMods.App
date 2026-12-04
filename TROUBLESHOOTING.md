@@ -39,7 +39,7 @@ Review the warning when you save Disabled Backup. Select Smart or Full to keep r
 .\NexusMods.App.exe loadout synchronize --loadout "Cyberpunk 2077" --authorize-unprotected TOKEN
 ```
 
-Replace `TOKEN` with the printed token. A different file state or destructive plan requires a new preview. Restore operations can refuse an unprotected change and require Full or Smart. A revision cannot recreate file contents that were never backed up.
+Replace `TOKEN` with the printed token. A different file state or destructive plan requires a new preview. Restore operations can refuse an unprotected change and require Full or Smart. A revision cannot recreate file contents that were never backed up. Disabled Backup pauses automatic REDmod deployment because the external tool can rewrite its generated cache outside the synchronization plan. Switch to Smart or Full to resume automatic deployment.
 
 ## Recover or return to an earlier version
 
