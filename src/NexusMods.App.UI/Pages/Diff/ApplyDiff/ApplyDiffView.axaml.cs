@@ -17,6 +17,8 @@ public partial class ApplyDiffView : ReactiveUserControl<IApplyDiffViewModel>
 
                 this.BindCommand(ViewModel, vm => vm.RefreshCommand, v => v.RefreshButton)
                     .DisposeWith(d);
+                this.BindCommand(ViewModel, vm => vm.DryRunCommand, v => v.DryRunButton)
+                    .DisposeWith(d);
             }
         );
     }

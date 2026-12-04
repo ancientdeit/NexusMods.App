@@ -43,6 +43,10 @@ public interface ILoadoutSynchronizer
     /// </summary>
     Task<Loadout.ReadOnly> Synchronize(Loadout.ReadOnly loadout, SynchronizeLoadoutJob? job = null);
 
+    Task<SynchronizationPlan> PreviewSynchronization(Loadout.ReadOnly loadout);
+
+    Task<Loadout.ReadOnly> SynchronizeAuthorized(Loadout.ReadOnly loadout, string authorizationToken, SynchronizeLoadoutJob? job = null);
+
     /// <summary>
     /// Get the disk state for a game as of a specific transaction.
     /// </summary>

@@ -18,6 +18,7 @@ using NexusMods.Paths;
 using NexusMods.Paths.Utilities;
 using NexusMods.Sdk.Threading;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using NexusMods.Sdk.FileStore;
 using NexusMods.Sdk.IO;
 
@@ -169,6 +170,31 @@ public class NxFileStore : IFileStore, IReadOnlyStreamSource
     public ValueTask<bool> HaveFile(Hash hash) => ValueTask.FromResult(_archivesByEntry.ContainsKey(hash));
 
     /// <inheritdoc />
+    public Size? GetAvailableBackupSpace()
+    {
+        var path = _archiveLocations[0].ToString();
+        if (OperatingSystem.IsWindows())
+            return GetDiskFreeSpaceEx(path, out var available, out _, out _) ? Size.From(available) : null;
+
+        try
+        {
+            var drive = DriveInfo.GetDrives()
+                .Where(drive => Path.GetRelativePath(drive.RootDirectory.FullName, path) is var relative &&
+                    !Path.IsPathRooted(relative) && relative != ".." && !relative.StartsWith("../", StringComparison.Ordinal))
+                .MaxBy(drive => drive.RootDirectory.FullName.Length);
+            return drive is null ? null : Size.FromLong(drive.AvailableFreeSpace);
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+    }
+
+    [DllImport("kernel32.dll", EntryPoint = "GetDiskFreeSpaceExW", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetDiskFreeSpaceEx(string directory, out ulong callerAvailable, out ulong total, out ulong free);
+
+    /// <inheritdoc />
     public async Task BackupFiles(IEnumerable<ArchivedFileEntry> enumerable, bool deduplicate = true, CancellationToken token = default)
     {
         // NOTE(AL12rs): We take a read lock here to prevent write access to the archives being read
@@ -193,39 +219,49 @@ public class NxFileStore : IFileStore, IReadOnlyStreamSource
 
         if (filesToBackup.Count == 0) return;
 
-        foreach (var kv in filesToBackup)
-        {
-            var (hash, (fileToBackup, _)) = kv;
-
-            var stream = await fileToBackup.StreamFactory.GetStreamAsync();
-            filesToBackup[hash] = (fileToBackup, stream);
-
-            builder.AddFile(stream, new AddFileParams
-            {
-                RelativePath = fileToBackup.Hash.ToHex(),
-            });
-        }
-
-        _logger.LogDebug("Backing up {Count} files of {Size} in size", filesToBackup.Count, filesToBackup.Sum(kv => kv.Value.Item1.Size));
-        var guid = Guid.NewGuid();
-        var id = guid.ToString();
+        var id = Guid.NewGuid().ToString();
         var outputPath = _archiveLocations.First().Combine(id).AppendExtension(KnownExtensions.Tmp);
-
-        await using (var outputStream = outputPath.Create())
-        {
-            builder.WithOutput(outputStream);
-            builder.Build();
-        }
-
-        foreach (var kv in filesToBackup)
-        {
-            await kv.Value.Item2.DisposeAsync();
-        }
-
         var finalPath = outputPath.ReplaceExtension(KnownExtensions.Nx);
-        await outputPath.MoveToAsync(finalPath, token: token);
+        var moved = false;
+        try
+        {
+            foreach (var hash in filesToBackup.Keys)
+            {
+                token.ThrowIfCancellationRequested();
+                var (fileToBackUp, _) = filesToBackup[hash];
+                var stream = await fileToBackUp.StreamFactory.GetStreamAsync();
+                filesToBackup[hash] = (fileToBackUp, stream);
+                builder.AddFile(stream, new AddFileParams { RelativePath = hash.ToHex() });
+            }
 
-        AddArchiveToCache(finalPath, filesToBackup);
+            _logger.LogDebug("Backing up {Count} files of {Size} in size", filesToBackup.Count, filesToBackup.Sum(kv => kv.Value.Item1.Size));
+            await using (var outputStream = outputPath.Create())
+            {
+                builder.WithOutput(outputStream);
+                builder.Build();
+            }
+
+            await outputPath.MoveToAsync(finalPath, token: token);
+            moved = true;
+            AddArchiveToCache(finalPath, filesToBackup);
+        }
+        catch
+        {
+            var incomplete = moved ? finalPath : outputPath;
+            try
+            {
+                if (incomplete.FileExists) incomplete.Delete();
+            }
+            catch (IOException cleanupException)
+            {
+                _logger.LogWarning(cleanupException, "Could not remove incomplete backup {Path}", incomplete);
+            }
+            throw;
+        }
+        finally
+        {
+            foreach (var entry in filesToBackup.Values) await entry.Item2.DisposeAsync();
+        }
     }
 
     /// <inheritdoc />

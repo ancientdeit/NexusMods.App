@@ -40,7 +40,7 @@ public class WelcomeOverlayViewModel : AOverlayViewModel<IWelcomeOverlayViewMode
 
         CommandOpenDiscord = new ReactiveCommand(_ => osInterop.OpenUri(ConstantLinks.DiscordUri));
         CommandOpenForum = new ReactiveCommand(_ => osInterop.OpenUri(ConstantLinks.ForumsUri));
-        CommandOpenGitHub = new ReactiveCommand(_ => osInterop.OpenUri(ConstantLinks.GitHubUri));
+        CommandOpenGitHub = new ReactiveCommand(_ => osInterop.OpenUri(new Uri("https://github.com/ancientdeit/NexusMods.App/releases")));
         CommandOpenPrivacyPolicy = new ReactiveCommand(_ => osInterop.OpenUri(ConstantLinks.PrivacyPolicyUri));
 
         CommandLogIn = IsLoggedIn.AsObservable().Select(static isLoggedIn => !isLoggedIn).ToReactiveCommand<Unit>(

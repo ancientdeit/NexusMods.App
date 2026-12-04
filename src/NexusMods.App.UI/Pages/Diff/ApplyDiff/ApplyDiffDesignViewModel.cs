@@ -24,5 +24,6 @@ public class ApplyDiffDesignViewModel : APageViewModel<IApplyDiffViewModel>, IAp
     }
 
     public ReactiveCommand<Unit, Unit> RefreshCommand { get; } = ReactiveCommand.Create(() => { });
+    public ReactiveCommand<Unit, Unit> DryRunCommand { get; } = ReactiveCommand.Create(() => { });
     public IViewModelInterface BodyViewModel { get; set; } = null!;
 }

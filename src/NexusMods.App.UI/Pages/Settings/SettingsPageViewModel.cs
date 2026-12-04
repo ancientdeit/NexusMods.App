@@ -4,14 +4,19 @@ using System.Diagnostics;
 using System.Reflection;
 using JetBrains.Annotations;
 using Microsoft.Extensions.DependencyInjection;
+using NexusMods.Abstractions.Loadouts.Synchronizers;
 using NexusMods.App.UI.Controls.MarkdownRenderer;
 using NexusMods.App.UI.Controls.Settings.Section;
 using NexusMods.App.UI.Controls.Settings.SettingEntries;
+using NexusMods.App.UI.Dialog;
+using NexusMods.App.UI.Dialog.Enums;
 using NexusMods.App.UI.Resources;
 using NexusMods.App.UI.Windows;
 using NexusMods.App.UI.WorkspaceSystem;
 using NexusMods.Sdk.Settings;
 using NexusMods.UI.Sdk;
+using NexusMods.UI.Sdk.Dialog;
+using NexusMods.UI.Sdk.Dialog.Enums;
 using NexusMods.UI.Sdk.Icons;
 using NexusMods.UI.Sdk.Settings;
 using R3;
@@ -57,20 +62,39 @@ public class SettingsPageViewModel : APageViewModel<ISettingsPageViewModel>, ISe
         SettingEntries = new ReadOnlyObservableCollection<ISettingEntryViewModel>(new ObservableCollection<ISettingEntryViewModel>(entryViewModels));
         Sections = new ReadOnlyObservableCollection<ISettingSectionViewModel>(new ObservableCollection<ISettingSectionViewModel>(sectionViewModels));
 
-        SaveCommand = HasAnyValueChanged.ToReactiveCommand(_ =>
+        SaveCommand = HasAnyValueChanged.ToReactiveCommand<Unit>(executeAsync: async (_, cancellationToken) =>
         {
             var changedEntries = SettingEntries
                 .Where(vm => vm.InteractionControlViewModel.ValueContainer.HasChanged)
+                .Select(vm => vm.InteractionControlViewModel.ValueContainer)
                 .ToArray();
 
             if (changedEntries.Length == 0) return;
-            foreach (var viewModel in changedEntries)
+            var backupMode = changedEntries.Select(entry => entry.CurrentValue).OfType<BackupMode>().SingleOrDefault();
+            if (backupMode == BackupMode.Disabled)
             {
-                viewModel.InteractionControlViewModel.ValueContainer.Update(settingsManager);
+                var dialog = DialogFactory.CreateStandardDialog("Disable synchronization backups", new StandardDialogParameters
+                {
+                    Heading = "Synchronization will create no new backups",
+                    Text = "Files without a saved copy may be permanently lost if you authorize their deletion or replacement. Review each such synchronization plan before approving it.",
+                },
+                [
+                    DialogStandardButtons.Cancel,
+                    new DialogButtonDefinition("Disable backups", ButtonDefinitionId.Accept, ButtonStyling: ButtonStyling.Destructive),
+                ]);
+                var result = await windowManager.ShowDialog(dialog, DialogWindowType.Modal);
+                if (result.ButtonId != ButtonDefinitionId.Accept || cancellationToken.IsCancellationRequested) return;
             }
 
+            foreach (var entry in changedEntries) entry.Update(settingsManager);
+            if (changedEntries.Any(entry => entry.CurrentValue is BackupMode))
+                settingsManager.Update<BackupSettings>(settings => settings with
+                {
+                    AcknowledgeDisabledBackup = backupMode == BackupMode.Disabled && settings.Mode == BackupMode.Disabled,
+                });
+
             notificationService.ShowToast(Language.ToastNotification_Settings_saved, ToastNotificationVariant.Success);
-        });
+        }, awaitOperation: AwaitOperation.Drop);
 
         CancelCommand = HasAnyValueChanged.ToReactiveCommand(_ =>
         {

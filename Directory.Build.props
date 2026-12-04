@@ -3,6 +3,11 @@
         <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     </PropertyGroup>
 
+    <PropertyGroup Condition="'$(MSBuildProjectName)' == 'NexusMods.Sdk' Or '$(MSBuildProjectName)' == 'NexusMods.App'">
+        <Version Condition="'$(Version)' == ''">0.21.1-custom.1</Version>
+        <Product>Nexus Mods App Custom</Product>
+    </PropertyGroup>
+
     <PropertyGroup>
         <TargetFramework>net9.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>

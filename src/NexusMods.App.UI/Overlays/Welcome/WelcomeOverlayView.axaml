@@ -8,6 +8,7 @@
     xmlns:overlays="clr-namespace:NexusMods.App.UI.Overlays"
     xmlns:controls="clr-namespace:NexusMods.App.UI.Controls"
     xmlns:icons="clr-namespace:NexusMods.UI.Sdk.Icons;assembly=NexusMods.UI.Sdk"
+    xmlns:sdk="clr-namespace:NexusMods.Sdk;assembly=NexusMods.Sdk"
     mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="600"
     x:Class="NexusMods.App.UI.Overlays.WelcomeOverlayView">
     
@@ -42,7 +43,11 @@
                     <TextBlock Theme="{StaticResource BodyXLBoldTheme}"
                                TextAlignment="Center"
                                Foreground="{StaticResource AppLinearGradientBrush}"
-                               Text="Nexus Mods App Preview"/>
+                               Text="Nexus Mods App Custom"/>
+                    <TextBlock Theme="{StaticResource BodyMDNormalTheme}"
+                               TextAlignment="Center"
+                               Foreground="{StaticResource NeutralSubduedBrush}"
+                               Text="{x:Static sdk:ApplicationConstants.BuildVersion}"/>
                 </StackPanel>
                 
 
@@ -50,7 +55,7 @@
                            TextAlignment="Center"
                            TextWrapping="Wrap"
                            Foreground="{StaticResource NeutralSubduedBrush}"
-                           Text="Currently, the app supports Stardew Valley and Cyberpunk 2077 with more games coming soon. Share your feedback anytime using the 'Give Feedback' button in the footer." />
+                           Text="Unofficial community fork of the Nexus Mods App. Based on the GPL-3.0 project by Nexus Mods and its contributors." />
             </StackPanel>
 
             <StackPanel Spacing="8">
@@ -80,23 +85,18 @@
                                              ToolTip.Tip="Open Forums at Nexus Mods" />
 
                     <controls:StandardButton x:Name="ButtonOpenGitHub"
-                                             Text="GitHub"
+                                             Text="Fork releases"
                                              Type="Secondary"
                                              Fill="None"
                                              Size="Small"
                                              ShowIcon="Left"
                                              LeftIcon="{x:Static icons:IconValues.GitHub}"
-                                             ToolTip.Tip="Open GitHub" />
+                                             ToolTip.Tip="Open custom fork releases on GitHub" />
                 </StackPanel>
             </StackPanel>
 
 
             <StackPanel Spacing="16">
-                <TextBlock Theme="{StaticResource BodyMDNormalTheme}"
-                           TextAlignment="Center"
-                           TextWrapping="Wrap"
-                           Foreground="{StaticResource NeutralSubduedBrush}"
-                           Text="Enjoy the preview, and happy modding!" />
                 <Border Height="1" Background="{StaticResource SurfaceMidBrush}" />
 
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"

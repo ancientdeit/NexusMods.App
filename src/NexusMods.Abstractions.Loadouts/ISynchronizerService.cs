@@ -18,6 +18,8 @@ public interface ISynchronizerService
     /// </summary>
     /// <throws cref="ExecutableInUseException">Thrown if the game EXE is in use, meaning that it's running.</throws>
     public Task Synchronize(LoadoutId loadout);
+
+    public Task Synchronize(LoadoutId loadout, string authorizationToken);
     
     /// <summary>
     /// Removes all the loadouts for a game, and resets the game folder to its

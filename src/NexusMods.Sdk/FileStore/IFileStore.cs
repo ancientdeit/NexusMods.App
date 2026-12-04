@@ -18,6 +18,11 @@ public interface IFileStore
     public ValueTask<bool> HaveFile(Hash hash);
 
     /// <summary>
+    /// Gets the space available on the volume receiving new archives, if known.
+    /// </summary>
+    Size? GetAvailableBackupSpace() => null;
+
+    /// <summary>
     /// Backup the given set of files.
     ///
     /// If the size or hash do not match during the

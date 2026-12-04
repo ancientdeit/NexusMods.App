@@ -83,7 +83,11 @@ public class SynchronizerService : ISynchronizerService
     }
     
     /// <inheritdoc />
-    public async Task Synchronize(LoadoutId loadoutId)
+    public Task Synchronize(LoadoutId loadoutId) => SynchronizeCore(loadoutId, null);
+
+    public Task Synchronize(LoadoutId loadoutId, string authorizationToken) => SynchronizeCore(loadoutId, authorizationToken);
+
+    private async Task SynchronizeCore(LoadoutId loadoutId, string? authorizationToken)
     {
         await _jobMonitor.Begin(new SynchronizeLoadoutJob(loadoutId),
             async ctx =>
@@ -105,7 +109,11 @@ public class SynchronizerService : ISynchronizerService
                     var gameState = GetOrAddGameState(loadout.InstallationId);
                     using var _2 = gameState.WithLock();
 
-                    await loadout.InstallationInstance.GetGame().Synchronizer.Synchronize(loadout, job);
+                    var synchronizer = loadout.InstallationInstance.GetGame().Synchronizer;
+                    if (authorizationToken is null)
+                        await synchronizer.Synchronize(loadout, job);
+                    else
+                        await synchronizer.SynchronizeAuthorized(loadout, authorizationToken, job);
                 }
                 finally
                 {

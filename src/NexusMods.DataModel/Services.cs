@@ -50,6 +50,7 @@ public static class Services
 
         // Settings
         coll.AddSettings<DataModelSettings>();
+        coll.AddSettings<BackupSettings>();
 
         coll.AddSingleton<DatomStoreSettings>(sp =>
             {

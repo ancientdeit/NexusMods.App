@@ -32,7 +32,8 @@ internal class GameLocationsService : IGameLocationsService
         GameInstallation installation,
         FrozenDictionary<GamePath, DiskStateEntry.ReadOnly> previousDiskState,
         IGamePathFilter filter,
-        CancellationToken outerToken = default)
+        CancellationToken outerToken = default,
+        bool requireFullHashes = false)
     {
         var topLevelLocations = installation.Locations.GetTopLevelLocations();
         var enumerable = topLevelLocations.Where(kv => kv.Value.DirectoryExists()).SelectMany(kv => kv.Value.EnumerateFiles()).ToAsyncEnumerable();
@@ -51,19 +52,21 @@ internal class GameLocationsService : IGameLocationsService
 
                 if (previousDiskState.TryGetValue(gamePath, out var previousDiskStateEntry))
                 {
-                    if (HasFileChanged(file, previousDiskStateEntry))
+                    if (requireFullHashes || HasFileChanged(file, previousDiskStateEntry))
                     {
-                        var indexFileResult = await IndexFile(file, gamePath, token);
-                        modifiedFiles[gamePath] = indexFileResult;
+                        var indexFileResult = await IndexFile(file, gamePath, requireFullHashes, token);
+                        if (indexFileResult.Hash != previousDiskStateEntry.Hash || indexFileResult.Size != previousDiskStateEntry.Size ||
+                            indexFileResult.LastModified != previousDiskStateEntry.LastModified)
+                            modifiedFiles[gamePath] = indexFileResult;
                     }
                 }
                 else
                 {
-                    var indexFileResult = await IndexFile(file, gamePath, token);
+                    var indexFileResult = await IndexFile(file, gamePath, requireFullHashes, token);
                     newFiles[gamePath] = indexFileResult;
                 }
             }
-            catch (Exception e)
+            catch (Exception e) when (!requireFullHashes && e is not OperationCanceledException)
             {
                 _logger.LogWarning(e, "Exception indexing file `{Path}`", file);
             }
@@ -91,13 +94,16 @@ internal class GameLocationsService : IGameLocationsService
     private async ValueTask<IndexFileResult> IndexFile(
         AbsolutePath file,
         GamePath gamePath,
+        bool requireFullHashes,
         CancellationToken cancellationToken)
     {
         var fileInfo= file.FileInfo;
         var currentLastModified = new DateTimeOffset(fileInfo.LastWriteTimeUtc);
         var currentSize = fileInfo.Size;
 
-        var newHash = await HashFile(file, gamePath, cancellationToken);
+        var newHash = requireFullHashes
+            ? await file.XxHash3Async(token: cancellationToken)
+            : await HashFile(file, gamePath, cancellationToken);
         return new IndexFileResult(gamePath, newHash, currentSize, currentLastModified);
     }
 

@@ -17,6 +17,7 @@ using NexusMods.Sdk.Games;
 using NexusMods.Sdk.IO;
 using NexusMods.Sdk.Loadouts;
 using NexusMods.Sdk.ProxyConsole;
+using NexusMods.Sdk.Settings;
 
 namespace NexusMods.DataModel.CommandLine.Verbs;
 
@@ -38,8 +39,11 @@ public static class LoadoutManagementVerbs
             .AddModule("loadout group", "Commands for managing a specific group of files in a loadout")
             .AddModule("loadout group items", "Commands for managing the items in a group of files in a loadout")
             .AddModule("loadout version", "Commands for managing the version of a loadout")
+            .AddModule("backup", "Configure synchronization backups")
             .AddVerb(() => SetVersion)
             .AddVerb(() => Synchronize)
+            .AddVerb(() => PreviewSynchronization)
+            .AddVerb(() => SetBackupLimit)
             .AddVerb(() => InstallMod)
             .AddVerb(() => Reindex)
             .AddVerb(() => ListLoadouts)
@@ -93,9 +97,51 @@ public static class LoadoutManagementVerbs
     [Verb("loadout synchronize", "Synchronize the loadout with the game folders, adding any changes in the game folder to the loadout and applying any new changes in the loadout to the game folder")]
     private static async Task<int> Synchronize([Injected] IRenderer renderer,
         [Option("l", "loadout", "Loadout to apply")] Loadout.ReadOnly loadout,
+        [Option("a", "authorize-unprotected", "Authorization token from the preview of this exact plan", true)] string? authorizationToken,
         [Injected] ISynchronizerService syncService)
     {
-        await syncService.Synchronize(loadout);
+        if (authorizationToken is null)
+            await syncService.Synchronize(loadout);
+        else
+            await syncService.Synchronize(loadout, authorizationToken);
+
+        return 0;
+    }
+
+    [Verb("loadout preview", "Preview synchronization actions and disk requirements without changing any game files")]
+    private static async Task<int> PreviewSynchronization(
+        [Injected] IRenderer renderer,
+        [Option("l", "loadout", "Loadout to preview")] Loadout.ReadOnly loadout)
+    {
+        var plan = await loadout.InstallationInstance.GetGame().Synchronizer.PreviewSynchronization(loadout);
+        foreach (var line in SynchronizationPlanText.Summary(plan).Concat(SynchronizationPlanText.Files(plan)))
+            await renderer.TextLine(line);
+
+        if (plan.BlockReason is null && plan.AuthorizationToken is { } token)
+        {
+            await renderer.TextLine("Review every unprotected overwrite and deletion above. To authorize this plan, pass the following option to loadout synchronize:");
+            await renderer.TextLine($"--authorize-unprotected {token}");
+        }
+
+        return 0;
+    }
+
+    [Verb("backup set-limit", "Set the maximum size of a synchronization backup in GiB")]
+    private static async Task<int> SetBackupLimit(
+        [Injected] IRenderer renderer,
+        [Injected] ISettingsManager settingsManager,
+        [Option("g", "maximum-gib", "Maximum uncompressed backup size in GiB (0 uses available disk space)")] long maximumGiB)
+    {
+        if (maximumGiB is < 0 or > int.MaxValue)
+        {
+            await renderer.Error("The maximum backup size must be a nonnegative integer in GiB.");
+            return 1;
+        }
+
+        settingsManager.Update<BackupSettings>(settings => settings with { MaximumBackupGiB = (int)maximumGiB });
+        await renderer.TextLine(maximumGiB == 0
+            ? "Synchronization backups are limited by available disk space."
+            : $"Synchronization backup limit set to {maximumGiB} GiB.");
         return 0;
     }
 

@@ -19,7 +19,6 @@ using NexusMods.App.UI.Extensions;
 using NexusMods.App.UI.LeftMenu;
 using NexusMods.App.UI.Overlays;
 using NexusMods.App.UI.Overlays.Generic.MessageBox.Ok;
-using NexusMods.App.UI.Overlays.Updater;
 using NexusMods.App.UI.Pages.CollectionDownload;
 using NexusMods.App.UI.Resources;
 using NexusMods.App.UI.Settings;
@@ -92,23 +91,6 @@ public class MainWindowViewModel : AViewModel<IMainWindowViewModel>, IMainWindow
 
             var welcomeOverlayViewModel = WelcomeOverlayViewModel.CreateIfNeeded(serviceProvider);
             if (welcomeOverlayViewModel is not null) overlayController.Enqueue(welcomeOverlayViewModel);
-
-            R3.Observable
-                .Return(UpdateChecker.ShouldCheckForUpdate())
-                .Where(shouldCheck => shouldCheck)
-                .ObserveOnThreadPool()
-                .SelectAwait(
-                    selector: (_, cancellationToken) => UpdaterViewModel.CreateIfNeeded(serviceProvider, cancellationToken),
-                    configureAwait: false
-                )
-                .ObserveOnUIThreadDispatcher()
-                .WhereNotNull()
-                .Subscribe(overlayController, static (overlay, overlayController) =>
-                {
-                    overlay.Controller = overlayController;
-                    overlayController.Enqueue(overlay);
-                })
-                .AddTo(d);
 
             loginManager.IsLoggedInObservable
                 .DistinctUntilChanged()

@@ -1,12 +1,14 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
+using NexusMods.Abstractions.Games.FileHashes;
 using NexusMods.Abstractions.Loadouts;
 using NexusMods.Abstractions.Loadouts.Synchronizers;
-using NexusMods.Sdk.Settings;
 using NexusMods.Games.RedEngine.Cyberpunk2077.Emitters;
+using NexusMods.Sdk;
 using NexusMods.Sdk.Games;
 using NexusMods.Sdk.Loadouts;
+using NexusMods.Sdk.Settings;
 using R3;
 
 namespace NexusMods.Games.RedEngine.Cyberpunk2077;
@@ -30,13 +32,9 @@ public class Cyberpunk2077Synchronizer : ALoadoutSynchronizer
     /// </summary>
     private static GamePath RedModTweaksFolder => new(LocationId.Game, "tools/redmod/tweaks");
     
-    private static GamePath ArchivePcContentFolder => new(LocationId.Game, "archive/pc/content");
-    
-    private static GamePath ArchivePcEp1Folder => new(LocationId.Game, "archive/pc/ep1");
-    
-    
     private readonly RedModDeployTool _redModTool;
-    
+    private readonly Cyberpunk2077Baseline _baseline;
+
     protected internal Cyberpunk2077Synchronizer(IServiceProvider provider) : base(provider)
     {
         var settingsManager = provider.GetRequiredService<ISettingsManager>();
@@ -44,13 +42,18 @@ public class Cyberpunk2077Synchronizer : ALoadoutSynchronizer
         _settings = settingsManager.Get<Cyberpunk2077Settings>();
         settingsManager.GetChanges<Cyberpunk2077Settings>(prependCurrent: false).Subscribe(value => _settings = value);
         _redModTool = provider.GetServices<ITool>().OfType<RedModDeployTool>().First();
+        _baseline = provider.GetRequiredService<Cyberpunk2077Baseline>();
     }
 
-    private static readonly GamePath[] IgnoredBackupFolders =
-    [
-        ArchivePcContentFolder,
-        ArchivePcEp1Folder,
-    ];
+    protected override bool UsesSmartBackupByDefault => !_settings.DoFullGameBackup;
+    protected override bool RequiresFullDiskHashes => true;
+
+    protected override Task<IReadOnlyDictionary<GamePath, GameFileRecord>> GetVerifiedLocalBaseline(GameInstallation installation, LocatorId[] locatorIds)
+        => _baseline.Read(installation, locatorIds);
+
+    protected override bool ShouldPreserveUnrecognizedRestorePath(GamePath path)
+        => path.LocationId == LocationId.Game &&
+           (path.Path.InFolder("archive/pc/content") || path.Path.InFolder("archive/pc/ep1"));
 
     public override async Task<Loadout.ReadOnly> Synchronize(Loadout.ReadOnly loadout, SynchronizeLoadoutJob? job)
     {
@@ -65,17 +68,4 @@ public class Cyberpunk2077Synchronizer : ALoadoutSynchronizer
         await _redModTool.Execute(loadout, CancellationToken.None);
         return await base.Synchronize(loadout, job);
     }
-
-
-    public override bool IsIgnoredBackupPath(GamePath path)
-    {
-        if (_settings.DoFullGameBackup)
-            return false;
-        
-        if (path.LocationId != LocationId.Game)
-            return false;
-        
-        return IgnoredBackupFolders.Any(ignore => path.Path.InFolder(ignore.Path));
-    }
-
 }

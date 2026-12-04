@@ -42,6 +42,7 @@ internal static class CleanupVerbs
             .Select(loadout => loadout.InstallationInstance)
             .Distinct();
 
+        var revertFailed = false;
         foreach (var installation in managedInstallations)
         {
             try
@@ -51,8 +52,15 @@ internal static class CleanupVerbs
             }
             catch (Exception ex)
             {
+                revertFailed = true;
                 await renderer.Error(ex, "Error reverting {0}: {1}", installation.Game.DisplayName, ex.Message);
             }
+        }
+
+        if (revertFailed)
+        {
+            await renderer.Error("Uninstall stopped. Application data and recovery archives are still available.");
+            return -1;
         }
 
         // Step 2: Delete application-specific directories

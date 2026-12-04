@@ -23,6 +23,11 @@
                                          ShowIcon="Left"
                                          Size="Small"
                                          Fill="WeakAlt" />
+                <controls:StandardButton x:Name="DryRunButton"
+                                         Text="Dry run"
+                                         ToolTip.Tip="Scan and report synchronization changes without applying them"
+                                         Size="Small"
+                                         Fill="WeakAlt" />
             </StackPanel>
         </Border>
 

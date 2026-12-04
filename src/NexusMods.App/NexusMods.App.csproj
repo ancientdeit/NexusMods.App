@@ -87,9 +87,4 @@
           <DependentUpon>app.pupnet.conf</DependentUpon>
         </None>
     </ItemGroup>
-
-    <Target Name="CopyCustomContentOnPublish" AfterTargets="Publish"
-            Condition="'$(RuntimeIdentifier)' == 'win-x64' Or '$(RuntimeIdentifier)' == 'win-x86' Or '$(RuntimeIdentifier)' == 'win'">
-        <Copy SourceFiles="uninstall.bat" DestinationFolder="$(PublishDir)" />
-    </Target>
 </Project>

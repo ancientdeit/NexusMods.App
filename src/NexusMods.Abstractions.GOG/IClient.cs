@@ -34,7 +34,7 @@ public interface IClient
     /// <summary>
     /// Get all the builds for a given product and OS.
     /// </summary>
-    public Task<Build[]> GetBuilds(ProductId productId, OS os, CancellationToken token);
+    public Task<Build[]> GetBuilds(ProductId productId, OS os, CancellationToken token, bool publicOnly = false);
 
 
     /// <summary>

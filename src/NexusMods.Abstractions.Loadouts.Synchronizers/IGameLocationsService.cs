@@ -31,7 +31,8 @@ public interface IGameLocationsService
         GameInstallation installation,
         FrozenDictionary<GamePath, DiskStateEntry.ReadOnly> previousDiskState,
         IGamePathFilter filter,
-        CancellationToken cancellationToken = default
+        CancellationToken cancellationToken = default,
+        bool requireFullHashes = false
     );
 
     // Task RemoveEmptyDirectories(GameInstallation installation, CancellationToken cancellationToken = default);

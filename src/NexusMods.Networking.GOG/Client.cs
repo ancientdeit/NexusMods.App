@@ -349,11 +349,14 @@ internal class Client : IClient
     /// <summary>
     /// Get all the builds for a given product and OS.
     /// </summary>
-    public async Task<Build[]> GetBuilds(ProductId productId, OS os, CancellationToken token)
+    public async Task<Build[]> GetBuilds(ProductId productId, OS os, CancellationToken token, bool publicOnly = false)
     {
         return await _pipeline.ExecuteAsync(async token =>
         {
-            var msg = await CreateMessage(new Uri($"https://content-system.gog.com/products/{productId}/os/{os}/builds?generation=2"), CancellationToken.None);
+            var uri = new Uri($"https://content-system.gog.com/products/{productId}/os/{os}/builds?generation=2");
+            using var msg = publicOnly
+                ? new HttpRequestMessage(HttpMethod.Get, uri)
+                : await CreateMessage(uri, token);
             using var response = await _client.SendAsync(msg, token);
             if (!response.IsSuccessStatusCode)
             {

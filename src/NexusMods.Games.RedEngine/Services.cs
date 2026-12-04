@@ -21,6 +21,8 @@ public static class Services
             .AddSingleton<RedModSortOrderVariety, RedModSortOrderVariety>()
             .AddSingleton<ITool, RunCyberpunk2077Game>()
             .AddSingleton<ITool, RedModDeployTool>()
+            .AddSingleton<Cyberpunk2077Baseline>()
+            .AddCyberpunk2077BaselineVerbs()
             // Diagnostics
             
             

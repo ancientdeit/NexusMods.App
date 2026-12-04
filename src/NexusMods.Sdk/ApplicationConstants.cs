@@ -29,6 +29,11 @@ public static class ApplicationConstants
     public static readonly Version Version;
 
     /// <summary>
+    /// The displayed version, including the fork prerelease suffix.
+    /// </summary>
+    public static readonly string BuildVersion = "0.21.1-custom.1";
+
+    /// <summary>
     /// The hash of the commit that the app was build from.
     /// </summary>
     public static readonly string? CommitHash;
@@ -80,6 +85,7 @@ public static class ApplicationConstants
                 var informationalVersion = assemblyInformationalVersionAttribute.InformationalVersion;
                 var sha = GetSha(informationalVersion);
                 CommitHash = sha;
+                BuildVersion = informationalVersion.Split('+', 2)[0];
             }
         }
         catch (Exception)

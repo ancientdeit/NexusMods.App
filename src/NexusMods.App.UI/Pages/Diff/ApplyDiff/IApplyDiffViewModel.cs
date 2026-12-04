@@ -13,6 +13,7 @@ public interface IApplyDiffViewModel : IPageViewModelInterface
     public void Initialize(LoadoutId loadoutId);
     
     public ReactiveCommand<Unit, Unit> RefreshCommand { get; }
+    public ReactiveCommand<Unit, Unit> DryRunCommand { get; }
     
     public IViewModelInterface BodyViewModel { get; set; }
 }
