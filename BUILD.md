@@ -40,7 +40,7 @@ gh workflow run build-windows.yml --ref main
 gh run watch --exit-status
 ```
 
-The [Windows workflow](.github/workflows/build-windows.yml) also runs on pushes to `main` and `develop`, pull requests and version tags. It checks out recursive submodules, restores public NuGet dependencies, builds Release, and runs the solution tests. The packaging job excludes tests marked as networking-dependent or flaky. Test reports are uploaded when available. Pull requests use read-only repository access.
+The [Windows workflow](.github/workflows/build-windows.yml) also runs on pushes to `main` and `develop`, pull requests and version tags. Documentation-only pushes and pull requests skip the Windows build. A newer run on the same branch or pull request supersedes the older run. It checks out recursive submodules, restores public NuGet dependencies, builds Release, and runs the solution tests. The packaging job excludes tests marked as networking-dependent or flaky. Test reports are uploaded when available. Pull requests use read-only repository access.
 
 The workflow builds PupNet from a pinned public revision and uses Inno Setup 6. The app builds with .NET 9. PupNet also needs a .NET 8 runtime. The Windows ZIP and setup use the [fork packaging configuration](src/NexusMods.App/app.custom-windows.pupnet.conf), which supplies a separate installer identity and packages the Windows x64 native libraries. The workflow verifies ZIP contents and records SHA-256 hashes, the version and the source commit.
 
