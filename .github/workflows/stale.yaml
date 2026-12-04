@@ -10,6 +10,7 @@ permissions:
 
 jobs:
   stale:
+    if: github.repository == 'Nexus-Mods/NexusMods.App'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/stale@v9

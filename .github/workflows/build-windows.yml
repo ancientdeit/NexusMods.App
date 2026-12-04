@@ -72,7 +72,7 @@ jobs:
           dotnet test NexusMods.App.sln -c Release --no-build
           --filter "RequiresNetworking!=True&FlakeyTest!=True"
           --logger GitHubActions --logger trx
-          --results-directory "${{ runner.temp }}/test-results"
+          --results-directory "$env:RUNNER_TEMP/test-results"
           --blame-hang-timeout 10m
 
       - name: Upload test results
@@ -150,7 +150,7 @@ jobs:
             $hash = (Get-FileHash "dist/$file" -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $file"
           }
-          $checksums | Set-Content dist/SHA256SUMS.txt -Encoding ascii
+          ($checksums -join [char]10) + [char]10 | Set-Content dist/SHA256SUMS.txt -Encoding ascii -NoNewline
           "Version $env:VERSION", "Commit $env:COMMIT_SHA", 'Platform win-x64', 'Unsigned unofficial custom build' |
             Set-Content dist/BUILD-INFO.txt -Encoding ascii
 

@@ -12,6 +12,7 @@ env:
 
 jobs:
   transformInputs:
+    if: github.repository == 'Nexus-Mods/NexusMods.App'
     runs-on: ubuntu-latest
     outputs:
       ProjectFile: ${{ steps.setOutputs.outputs.projectFile }}

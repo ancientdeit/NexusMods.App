@@ -14,4 +14,5 @@ on:
 
 jobs:
   validate:
+    if: github.repository == 'Nexus-Mods/NexusMods.App'
     uses: Nexus-Mods/NexusMods.App.Meta/.github/workflows/validate-codecov.yaml@f4285cadcc379247b7c2ba6a35e5b34639fa5481

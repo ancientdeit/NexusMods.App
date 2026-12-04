@@ -9,6 +9,7 @@ on:
 
 jobs:
   check-dirty:
+    if: github.repository == 'Nexus-Mods/NexusMods.App'
     runs-on: ubuntu-latest
 
     steps:

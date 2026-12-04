@@ -15,6 +15,7 @@ on:
 
 jobs:
   build-and-deploy:
+    if: github.repository == 'Nexus-Mods/NexusMods.App'
     permissions:
       contents: read
       pages: write

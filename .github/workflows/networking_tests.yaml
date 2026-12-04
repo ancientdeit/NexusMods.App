@@ -6,6 +6,7 @@ on:
 
 jobs:
   build:
+    if: github.repository == 'Nexus-Mods/NexusMods.App'
     
     name: Test Networking
     runs-on: [self-hosted]

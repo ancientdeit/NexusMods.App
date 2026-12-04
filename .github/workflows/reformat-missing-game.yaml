@@ -6,6 +6,7 @@ on:
 
 jobs:
   reformat:
+    if: github.repository == 'Nexus-Mods/NexusMods.App'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

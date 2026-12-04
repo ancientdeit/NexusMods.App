@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   on_label:
-    if: github.event.action == 'labeled' && github.event.label.name == 'needs logs'
+    if: github.repository == 'Nexus-Mods/NexusMods.App' && (github.event.action == 'labeled' && github.event.label.name == 'needs logs')
     runs-on: ubuntu-latest
 
     steps:
@@ -22,7 +22,7 @@ jobs:
             You can find a guide on how to find the logs [here](https://nexus-mods.github.io/NexusMods.App/users/faq/LogFiles/).
 
   on_close:
-    if: github.event.action == 'closed' && github.event.issue.state_reason == 'completed' && contains(github.event.issue.labels.*.name, 'user raised')
+    if: github.repository == 'Nexus-Mods/NexusMods.App' && (github.event.action == 'closed' && github.event.issue.state_reason == 'completed' && contains(github.event.issue.labels.*.name, 'user raised'))
     runs-on: ubuntu-latest
 
     steps:

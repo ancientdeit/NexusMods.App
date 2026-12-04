@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   transformInputs:
-    if: github.event.pull_request.draft == false
+    if: github.repository == 'Nexus-Mods/NexusMods.App' && (github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     outputs:
       ProjectFile: ${{ steps.setOutputs.outputs.projectFile }}
