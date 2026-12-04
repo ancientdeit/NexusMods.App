@@ -2,6 +2,11 @@ name: Windows x64 build
 
 on:
   workflow_dispatch:
+    inputs:
+      skip_tests:
+        description: Skip the automated test suite for a quick Windows package
+        type: boolean
+        default: false
   push:
     branches: [main, develop]
     tags: ['v*']
@@ -27,6 +32,8 @@ jobs:
     name: Build, test and package Windows x64
     runs-on: windows-2022
     timeout-minutes: 60
+    env:
+      BUILD_PROJECT: ${{ github.event_name == 'workflow_dispatch' && inputs.skip_tests && 'src/NexusMods.App/NexusMods.App.csproj' || 'NexusMods.App.sln' }}
     outputs:
       tag: ${{ steps.version.outputs.tag }}
       version: ${{ steps.version.outputs.version }}
@@ -70,14 +77,15 @@ jobs:
           }
 
       - name: Restore public NuGet dependencies
-        run: dotnet restore NexusMods.App.sln
+        run: dotnet restore "$env:BUILD_PROJECT"
 
       - name: Build Release
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: dotnet build NexusMods.App.sln -c Release --no-restore -p:Version=$env:VERSION
+        run: dotnet build "$env:BUILD_PROJECT" -c Release --no-restore -p:Version=$env:VERSION
 
       - name: Run automated tests
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_tests) }}
         env:
           VSTEST_TESTHOST_SHUTDOWN_TIMEOUT: '60000'
         run: >
@@ -88,7 +96,7 @@ jobs:
           --blame-hang-timeout 10m
 
       - name: Upload test results
-        if: always()
+        if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.skip_tests) }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: windows-test-results
